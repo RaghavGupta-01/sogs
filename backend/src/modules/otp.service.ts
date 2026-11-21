@@ -58,9 +58,18 @@ export const verifyOtp = async (email: string, otp: string): Promise<VerifyOtpRe
     const storedHashedOtp = await redis.get(key);
 
     if (!storedHashedOtp) {
+        const attempts = await redis.get(attemptsKey);
+        if (attempts && Number(attempts) >= MAX_OTP_ATTEMPTS) {
+            return {
+                success: false,
+                error: "Invalid OTP. Please request a new one.",
+                remainingAttempts: 0,
+            };
+        }
+
         return {
             success: false,
-            error: "Invalid or expired OTP",
+            error: "This OTP has expired. Please request a new one.",
         };
     }
 
@@ -83,10 +92,10 @@ export const verifyOtp = async (email: string, otp: string): Promise<VerifyOtpRe
     }
 
     if (attempts >= MAX_OTP_ATTEMPTS) {
-        await redis.del(key, attemptsKey);
+        await redis.del(key);
         return {
             success: false,
-            error: "Too many failed attempts. OTP has been invalidated. Please request a new one.",
+            error: "Too many failed attempts. This OTP has been invalidated. Please request a new one.",
             remainingAttempts: 0,
         };
     }
@@ -94,7 +103,7 @@ export const verifyOtp = async (email: string, otp: string): Promise<VerifyOtpRe
     const remaining = MAX_OTP_ATTEMPTS - attempts;
     return {
         success: false,
-        error: `Invalid OTP. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} remaining.`,
+        error: `Incorrect OTP entered. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} remaining.`,
         remainingAttempts: remaining,
     };
 };
