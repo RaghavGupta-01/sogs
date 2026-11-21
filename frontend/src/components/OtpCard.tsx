@@ -1,6 +1,8 @@
-"use client"
-import { useState, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+"use client";
+
+import { useState } from "react";
 import { verifyOtp } from "@/lib/api";
+import { useOtpInput } from "@/hooks/useOtpInput";
 
 interface OtpCardProps {
   email: string;
@@ -9,61 +11,18 @@ interface OtpCardProps {
 }
 
 export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
-  const [digits, setDigits] = useState<string[]>(Array(6).fill(""));
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-  const otpValue = digits.join("");
-  const isComplete = otpValue.length === 6;
-
-  const handleChange = (index: number, value: string) => {
-    const numericChar = value.replace(/\D/g, "").slice(-1);
-
-    const nextDigits = [...digits];
-    nextDigits[index] = numericChar;
-    setDigits(nextDigits);
-
-    if (error) setError(null);
-
-    if (numericChar && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handleKeyDown = (index: number, e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === "Backspace") {
-      if (!digits[index] && index > 0) {
-        const nextDigits = [...digits];
-        nextDigits[index - 1] = "";
-        setDigits(nextDigits);
-        inputRefs.current[index - 1]?.focus();
-      }
-    } else if (e.key === "ArrowLeft" && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    } else if (e.key === "ArrowRight" && index < 5) {
-      inputRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const handlePaste = (e: ClipboardEvent<HTMLInputElement>) => {
-    e.preventDefault();
-    const pastedData = e.clipboardData.getData("text").replace(/\D/g, "").slice(0, 6);
-
-    if (!pastedData) return;
-
-    const nextDigits = [...digits];
-    for (let i = 0; i < 6; i++) {
-      nextDigits[i] = pastedData[i] || "";
-    }
-    setDigits(nextDigits);
-
-    if (error) setError(null);
-
-    const focusIndex = Math.min(pastedData.length, 5);
-    inputRefs.current[focusIndex]?.focus();
-  };
+  const {
+    digits,
+    otpValue,
+    isComplete,
+    inputRefs,
+    handleChange,
+    handleKeyDown,
+    handlePaste,
+  } = useOtpInput({ length: 6 });
 
   const handleVerify = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
@@ -119,9 +78,15 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
               maxLength={1}
               value={digit}
               disabled={isLoading}
-              onChange={(e) => handleChange(index, e.target.value)}
+              onChange={(e) => {
+                handleChange(index, e.target.value);
+                if (error) setError(null);
+              }}
               onKeyDown={(e) => handleKeyDown(index, e)}
-              onPaste={handlePaste}
+              onPaste={(e) => {
+                handlePaste(e);
+                if (error) setError(null);
+              }}
               className={`h-12 w-11 rounded-lg border bg-white text-center text-xl font-semibold text-black-900 outline-none transition disabled:opacity-60 ${
                 error
                   ? "border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
