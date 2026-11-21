@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 
 export function useCountdown(initialSeconds: number = 300) {
   const [secondsLeft, setSecondsLeft] = useState(initialSeconds);
@@ -13,6 +13,13 @@ export function useCountdown(initialSeconds: number = 300) {
     return () => clearInterval(interval);
   }, [secondsLeft]);
 
+  const reset = useCallback(
+    (newSeconds: number = initialSeconds) => {
+      setSecondsLeft(newSeconds);
+    },
+    [initialSeconds]
+  );
+
   const mins = Math.floor(secondsLeft / 60);
   const secs = secondsLeft % 60;
   const formattedTime = `${mins.toString().padStart(2, "0")}:${secs
@@ -23,5 +30,6 @@ export function useCountdown(initialSeconds: number = 300) {
     secondsLeft,
     formattedTime,
     isExpired: secondsLeft === 0,
+    reset,
   };
 }

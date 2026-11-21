@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { verifyOtp } from "@/lib/api";
+import { verifyOtp, requestOtp } from "@/lib/api";
 import { useOtpInput } from "@/hooks/useOtpInput";
 import { useCountdown } from "@/hooks/useCountdown";
 
@@ -11,13 +11,14 @@ interface OtpCardProps {
   onBack?: () => void;
 }
 
-const OTP_TTL_SECONDS = 300; // 5 minutes
+const OTP_TTL_SECONDS = 300;
 
 export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
   const [error, setError] = useState<string | null>(null);
+  const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isResending, setIsResending] = useState(false);
 
-  // 1. Digit inputs management
   const {
     digits,
     otpValue,
@@ -26,16 +27,17 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
     handleChange,
     handleKeyDown,
     handlePaste,
+    resetDigits,
   } = useOtpInput({ length: 6 });
 
-  // 2. 5-minute validity countdown
-  const { formattedTime, isExpired } = useCountdown(OTP_TTL_SECONDS);
+  const { formattedTime, isExpired, reset: resetCountdown } = useCountdown(OTP_TTL_SECONDS);
 
   const handleVerify = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
     if (!isComplete || isLoading) return;
 
     setError(null);
+    setResendNotice(null);
     setIsLoading(true);
 
     try {
@@ -47,6 +49,27 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
       setError(message);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (isResending) return;
+
+    setError(null);
+    setResendNotice(null);
+    setIsResending(true);
+
+    try {
+      await requestOtp(email);
+      resetCountdown(OTP_TTL_SECONDS);
+      resetDigits();
+      setResendNotice("A new code has been sent!");
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : "Failed to resend code. Please try again.";
+      setError(message);
+    } finally {
+      setIsResending(false);
     }
   };
 
@@ -88,11 +111,13 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
               onChange={(e) => {
                 handleChange(index, e.target.value);
                 if (error) setError(null);
+                if (resendNotice) setResendNotice(null);
               }}
               onKeyDown={(e) => handleKeyDown(index, e)}
               onPaste={(e) => {
                 handlePaste(e);
                 if (error) setError(null);
+                if (resendNotice) setResendNotice(null);
               }}
               className={`h-12 w-11 rounded-lg border bg-white text-center text-xl font-semibold text-black-900 outline-none transition disabled:opacity-50 ${
                 error
@@ -103,23 +128,39 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
           ))}
         </div>
 
-        {/* 5-minute validity countdown */}
-        <div className="text-center text-xs text-gray-500">
-          {isExpired ? (
-            <span>Code expired</span>
-          ) : (
-            <span>
-              Expires in{" "}
-              <span className="font-semibold text-gray-800">
-                {formattedTime}
+        <div className="flex items-center justify-between text-xs">
+          <div className="text-gray-500">
+            {isExpired ? (
+              <span className="font-medium text-red-500">Code expired</span>
+            ) : (
+              <span>
+                Expires in{" "}
+                <span className="font-semibold text-gray-800">
+                  {formattedTime}
+                </span>
               </span>
-            </span>
-          )}
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={isResending}
+            className="font-medium text-blue-600 transition hover:underline disabled:cursor-not-allowed disabled:text-gray-400 hover:cursor-pointer"
+          >
+            {isResending ? "Sending..." : "Resend code"}
+          </button>
         </div>
 
         {error && (
           <p className="text-center text-xs text-red-500">
             {error}
+          </p>
+        )}
+
+        {resendNotice && (
+          <p className="text-center text-xs text-green-600 font-medium">
+            {resendNotice}
           </p>
         )}
 
