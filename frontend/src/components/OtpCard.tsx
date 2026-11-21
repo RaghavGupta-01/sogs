@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { verifyOtp } from "@/lib/api";
 import { useOtpInput } from "@/hooks/useOtpInput";
+import { useCountdown } from "@/hooks/useCountdown";
 
 interface OtpCardProps {
   email: string;
@@ -10,10 +11,13 @@ interface OtpCardProps {
   onBack?: () => void;
 }
 
+const OTP_TTL_SECONDS = 300; // 5 minutes
+
 export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  // 1. Digit inputs management
   const {
     digits,
     otpValue,
@@ -23,6 +27,9 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
     handleKeyDown,
     handlePaste,
   } = useOtpInput({ length: 6 });
+
+  // 2. 5-minute validity countdown
+  const { formattedTime, isExpired } = useCountdown(OTP_TTL_SECONDS);
 
   const handleVerify = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
@@ -87,13 +94,27 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
                 handlePaste(e);
                 if (error) setError(null);
               }}
-              className={`h-12 w-11 rounded-lg border bg-white text-center text-xl font-semibold text-black-900 outline-none transition disabled:opacity-60 ${
+              className={`h-12 w-11 rounded-lg border bg-white text-center text-xl font-semibold text-black-900 outline-none transition disabled:opacity-50 ${
                 error
                   ? "border-red-500 focus:border-red-500 focus:ring-2 focus:ring-red-500/20"
                   : "border-gray-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
               }`}
             />
           ))}
+        </div>
+
+        {/* 5-minute validity countdown */}
+        <div className="text-center text-xs text-gray-500">
+          {isExpired ? (
+            <span>Code expired</span>
+          ) : (
+            <span>
+              Expires in{" "}
+              <span className="font-semibold text-gray-800">
+                {formattedTime}
+              </span>
+            </span>
+          )}
         </div>
 
         {error && (
