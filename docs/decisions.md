@@ -92,3 +92,49 @@ Decouple the BullMQ worker from the Express server process.
 ### Trade-offs
 - Requires running and monitoring two separate processes in development and production environments.
 
+---
+
+# ADR-003: Multi-Layer Rate Limiting & Progressive Cooldowns
+
+## Context
+
+Unrestricted OTP generation endpoints are vulnerable to email bombing, SMTP cost abuse, and concurrent burst requests. Relying only on frontend countdown timers is easily bypassed via direct API calls or page refreshes.
+
+## Decision
+
+Enforce rate limiting at two layers on the backend:
+1. **Gateway IP Throttling:** Apply general per-IP rate limiting and defensive HTTP security headers at the Express middleware layer.
+2. **Domain-Level Email Quotas & Progressive Cooldowns:** Enforce per-email request windows and escalating resend cooldowns backed by Redis, using an atomic lock to prevent concurrent burst bypasses. Return the remaining cooldown duration from the API so clients stay synchronized with backend state.
+
+## Consequences
+
+### Positive
+- Prevents resend spam and concurrent request race conditions at the API boundary.
+- Keeps the backend as the single source of truth for cooldown timers across page refreshes.
+
+### Trade-offs
+- Rate-limit counters add Redis key management and TTL overhead per active email.
+
+---
+
+# ADR-004: Schema-First Request Validation
+
+## Context
+
+Manual type and string checks scattered across controllers lead to duplicated boilerplate, inconsistent error responses, and weak type guarantees between the HTTP boundary and service layer.
+
+## Decision
+
+Introduce a schema-first validation middleware using **Zod** at the routing layer:
+- Define strict request schemas per endpoint to validate and normalize inputs (such as trimming and lowercasing emails and enforcing 6-digit OTP format) before controller execution.
+- Use a reusable validation middleware that forwards normalized payloads on success and returns uniform `400 Bad Request` responses on failure.
+
+## Consequences
+
+### Positive
+- Removes repetitive validation boilerplate from controllers.
+- Rejects malformed payloads before they reach Redis or the email queue.
+
+### Trade-offs
+- Adds a runtime validation dependency and requires keeping schemas aligned with route contracts.
+

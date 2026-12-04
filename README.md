@@ -22,9 +22,10 @@ The primary objective is to explore backend engineering, distributed system desi
 ### Core Technologies
 | Layer | Technology | Status |
 |---|---|---|
-| **Frontend** | Next.js, React, TypeScript, Tailwind CSS | Initialized |
-| **Backend API** | Node.js, Express, TypeScript | Initialized |
-| **Validation** | Zod | Planned |
+| **Frontend** | Next.js, React, TypeScript, Tailwind CSS | Implemented |
+| **Backend API** | Node.js, Express, TypeScript | Implemented |
+| **Validation** | Zod | Implemented |
+| **Security & Rate Limiting** | Helmet, express-rate-limit, Redis | Implemented |
 | **Caching & TTL** | Redis (ioredis) | Implemented |
 | **Job Queue** | BullMQ | Implemented |
 | **Email Service** | Provider Factory (Console, Gmail) | Implemented |
