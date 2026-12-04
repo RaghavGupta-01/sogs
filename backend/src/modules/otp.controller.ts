@@ -1,17 +1,11 @@
 import type { Request, Response } from "express";
 import * as otpService from "./otp.service.js";
 import { checkOtpRequestRateLimit } from "../infrastructure/rate-limit/rate-limiter.service.js";
+import type { RequestOtpInput, VerifyOtpInput } from "./otp.schema.js";
 
 export const generateOtp = async (req: Request, res: Response) => {
     try {
-        const { email } = req.body ?? {};
-
-        if (!email || typeof email !== "string" || !email.trim()) {
-            return res.status(400).json({
-                success: false,
-                error: "Valid email is required"
-            });
-        }
+        const { email } = req.body as RequestOtpInput;
 
         const rateLimitResult = await checkOtpRequestRateLimit(email);
 
@@ -42,21 +36,7 @@ export const generateOtp = async (req: Request, res: Response) => {
 
 export const verifyOtp = async (req: Request, res: Response) => {
     try {
-        const { email, otp } = req.body ?? {};
-
-        if (!email || typeof email !== "string" || !email.trim()) {
-            return res.status(400).json({
-                success: false,
-                error: "Valid email is required"
-            });
-        }
-
-        if (!otp || typeof otp !== "string" || !otp.trim()) {
-            return res.status(400).json({
-                success: false,
-                error: "Valid OTP is required"
-            });
-        }
+        const { email, otp } = req.body as VerifyOtpInput;
 
         const result = await otpService.verifyOtp(email, otp);
 
