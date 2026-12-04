@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import * as otpService from "./otp.service.js";
+import { checkOtpRequestRateLimit } from "../infrastructure/rate-limit/rate-limiter.service.js";
 
 export const generateOtp = async (req: Request, res: Response) => {
     try {
@@ -12,11 +13,23 @@ export const generateOtp = async (req: Request, res: Response) => {
             });
         }
 
+        const rateLimitResult = await checkOtpRequestRateLimit(email);
+
+        if (!rateLimitResult.allowed) {
+            res.set("Retry-After", String(rateLimitResult.retryAfter));
+            return res.status(429).json({
+                success: false,
+                error: rateLimitResult.error ?? "Please wait before requesting another OTP.",
+                retryAfter: rateLimitResult.retryAfter,
+            });
+        }
+
         await otpService.generateOtp(email);
 
         return res.status(200).json({
             success: true,
-            message: "OTP generated successfully"
+            message: "OTP generated successfully",
+            retryAfter: rateLimitResult.retryAfter,
         });
     } catch (error) {
         console.error("Error generating OTP:", error);
