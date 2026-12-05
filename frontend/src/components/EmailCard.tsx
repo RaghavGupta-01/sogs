@@ -4,11 +4,17 @@ import { useState } from "react";
 import { requestOtp } from "@/lib/api";
 
 interface EmailCardProps {
+  initialEmail?: string;
+  isOtpActive?: boolean;
   onSubmit?: (email: string) => void;
 }
 
-export default function EmailCard({ onSubmit }: EmailCardProps) {
-  const [email, setEmail] = useState("");
+export default function EmailCard({
+  initialEmail = "",
+  isOtpActive = false,
+  onSubmit,
+}: EmailCardProps) {
+  const [email, setEmail] = useState(initialEmail);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
@@ -28,6 +34,15 @@ export default function EmailCard({ onSubmit }: EmailCardProps) {
 
     if (!validateEmail(trimmedEmail)) {
       setError("Please enter a valid email address.");
+      return;
+    }
+
+    if (
+      isOtpActive &&
+      initialEmail &&
+      trimmedEmail.toLowerCase() === initialEmail.toLowerCase()
+    ) {
+      onSubmit?.(trimmedEmail);
       return;
     }
 

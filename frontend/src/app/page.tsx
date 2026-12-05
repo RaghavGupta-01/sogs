@@ -4,31 +4,59 @@ import { useState } from "react";
 import EmailCard from "@/components/EmailCard";
 import OtpCard from "@/components/OtpCard";
 
+const OTP_TTL_MS = 300 * 1000;
+
 export default function Home() {
   const [step, setStep] = useState<"email" | "otp" | "success">("email");
   const [email, setEmail] = useState("");
+  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
+
+  const isOtpActive = otpExpiresAt !== null && otpExpiresAt > Date.now();
+  const remainingSeconds = otpExpiresAt
+    ? Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000))
+    : 300;
 
   const handleEmailSubmitted = (submittedEmail: string) => {
+    const isSameActiveEmail =
+      isOtpActive && submittedEmail.toLowerCase() === email.toLowerCase();
+
     setEmail(submittedEmail);
+    if (!isSameActiveEmail) {
+      setOtpExpiresAt(Date.now() + OTP_TTL_MS);
+    }
     setStep("otp");
   };
 
+  const handleOtpSent = () => {
+    setOtpExpiresAt(Date.now() + OTP_TTL_MS);
+  };
+
   const handleOtpVerified = () => {
+    setOtpExpiresAt(null);
     setStep("success");
   };
 
   const handleReset = () => {
     setEmail("");
+    setOtpExpiresAt(null);
     setStep("email");
   };
 
   return (
     <main className="flex min-h-screen flex-1 flex-col items-center justify-center p-4">
-      {step === "email" && <EmailCard onSubmit={handleEmailSubmitted} />}
+      {step === "email" && (
+        <EmailCard
+          initialEmail={email}
+          isOtpActive={isOtpActive}
+          onSubmit={handleEmailSubmitted}
+        />
+      )}
 
       {step === "otp" && (
         <OtpCard
           email={email}
+          initialSeconds={remainingSeconds}
+          onOtpSent={handleOtpSent}
           onSuccess={handleOtpVerified}
           onBack={() => setStep("email")}
         />

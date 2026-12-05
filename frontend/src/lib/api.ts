@@ -4,6 +4,7 @@ export interface ApiResponse {
   success: boolean;
   message?: string;
   error?: string;
+  retryAfter?: number;
 }
 
 export async function requestOtp(email: string): Promise<ApiResponse> {

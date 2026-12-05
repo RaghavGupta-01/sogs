@@ -7,13 +7,21 @@ import { useCountdown } from "@/hooks/useCountdown";
 
 interface OtpCardProps {
   email: string;
+  initialSeconds?: number;
+  onOtpSent?: () => void;
   onSuccess?: () => void;
   onBack?: () => void;
 }
 
 const OTP_TTL_SECONDS = 300;
 
-export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
+export default function OtpCard({
+  email,
+  initialSeconds = OTP_TTL_SECONDS,
+  onOtpSent,
+  onSuccess,
+  onBack,
+}: OtpCardProps) {
   const [error, setError] = useState<string | null>(null);
   const [resendNotice, setResendNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -30,7 +38,7 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
     resetDigits,
   } = useOtpInput({ length: 6 });
 
-  const { formattedTime, isExpired, reset: resetCountdown } = useCountdown(OTP_TTL_SECONDS);
+  const { formattedTime, isExpired, reset: resetCountdown } = useCountdown(initialSeconds);
 
   const handleVerify = async (e?: React.SubmitEvent<HTMLFormElement>) => {
     if (e) e.preventDefault();
@@ -62,6 +70,7 @@ export default function OtpCard({ email, onSuccess, onBack }: OtpCardProps) {
     try {
       await requestOtp(email);
       resetCountdown(OTP_TTL_SECONDS);
+      onOtpSent?.();
       resetDigits();
       setResendNotice("A new code has been sent!");
     } catch (err: unknown) {
