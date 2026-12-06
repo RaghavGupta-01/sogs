@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import EmailCard from "@/components/EmailCard";
 import OtpCard from "@/components/OtpCard";
 import {
@@ -10,34 +10,42 @@ import {
 } from "@/lib/otpSession";
 
 const OTP_TTL_MS = 300 * 1000;
+const emptySubscribe = () => () => {};
 
 export default function Home() {
-  const [isRestored, setIsRestored] = useState(false);
-  const [step, setStep] = useState<"email" | "otp" | "success">("email");
-  const [email, setEmail] = useState("");
-  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    const saved = readOtpSession();
-    if (saved) {
-      setEmail(saved.email);
-      setOtpExpiresAt(saved.otpExpiresAt);
-      setStep(saved.step);
-    }
-    setIsRestored(true);
-  }, []);
+  const [initialSession] = useState(() =>
+    typeof window !== "undefined" ? readOtpSession() : null
+  );
+  const [step, setStep] = useState<"email" | "otp" | "success">(
+    () => initialSession?.step ?? "email"
+  );
+  const [email, setEmail] = useState(() => initialSession?.email ?? "");
+  const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(
+    () => initialSession?.otpExpiresAt ?? null
+  );
+  const [now, setNow] = useState(() => Date.now());
 
-  const isOtpActive = otpExpiresAt !== null && otpExpiresAt > Date.now();
+  const isOtpActive = otpExpiresAt !== null && otpExpiresAt > now;
   const remainingSeconds =
     otpExpiresAt !== null
-      ? Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000))
+      ? Math.max(0, Math.ceil((otpExpiresAt - now) / 1000))
       : 300;
 
   const handleEmailSubmitted = (submittedEmail: string) => {
+    const currentNow = Date.now();
     const isSameActiveEmail =
-      isOtpActive && submittedEmail.toLowerCase() === email.toLowerCase();
-    const nextExpiresAt = isSameActiveEmail ? otpExpiresAt : Date.now() + OTP_TTL_MS;
+      otpExpiresAt !== null &&
+      otpExpiresAt > currentNow &&
+      submittedEmail.toLowerCase() === email.toLowerCase();
+    const nextExpiresAt = isSameActiveEmail ? otpExpiresAt : currentNow + OTP_TTL_MS;
 
+    setNow(currentNow);
     setEmail(submittedEmail);
     setOtpExpiresAt(nextExpiresAt);
     setStep("otp");
@@ -49,7 +57,9 @@ export default function Home() {
   };
 
   const handleOtpSent = () => {
-    const nextExpiresAt = Date.now() + OTP_TTL_MS;
+    const currentNow = Date.now();
+    const nextExpiresAt = currentNow + OTP_TTL_MS;
+    setNow(currentNow);
     setOtpExpiresAt(nextExpiresAt);
     writeOtpSession({
       email,
@@ -59,6 +69,7 @@ export default function Home() {
   };
 
   const handleBackToEmail = () => {
+    setNow(Date.now());
     setStep("email");
     writeOtpSession({
       email,
@@ -80,7 +91,7 @@ export default function Home() {
     clearOtpSession();
   };
 
-  if (!isRestored) {
+  if (!isClient) {
     return (
       <main className="flex min-h-screen flex-1 flex-col items-center justify-center p-4" />
     );
