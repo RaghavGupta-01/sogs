@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import EmailCard from "@/components/EmailCard";
 import OtpCard from "@/components/OtpCard";
 import {
@@ -29,11 +29,16 @@ export default function Home() {
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(
     () => initialSession?.otpExpiresAt ?? null
   );
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
-  const isOtpActive = otpExpiresAt !== null && otpExpiresAt > now;
+  useEffect(() => {
+    const id = requestAnimationFrame(() => setNow(Date.now()));
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const isOtpActive = otpExpiresAt !== null && now !== null && otpExpiresAt > now;
   const remainingSeconds =
-    otpExpiresAt !== null
+    otpExpiresAt !== null && now !== null
       ? Math.max(0, Math.ceil((otpExpiresAt - now) / 1000))
       : 300;
 
