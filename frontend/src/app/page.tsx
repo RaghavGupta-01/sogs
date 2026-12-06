@@ -1,46 +1,90 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import EmailCard from "@/components/EmailCard";
 import OtpCard from "@/components/OtpCard";
+import {
+  clearOtpSession,
+  readOtpSession,
+  writeOtpSession,
+} from "@/lib/otpSession";
 
 const OTP_TTL_MS = 300 * 1000;
 
 export default function Home() {
+  const [isRestored, setIsRestored] = useState(false);
   const [step, setStep] = useState<"email" | "otp" | "success">("email");
   const [email, setEmail] = useState("");
   const [otpExpiresAt, setOtpExpiresAt] = useState<number | null>(null);
 
+  useEffect(() => {
+    const saved = readOtpSession();
+    if (saved) {
+      setEmail(saved.email);
+      setOtpExpiresAt(saved.otpExpiresAt);
+      setStep(saved.step);
+    }
+    setIsRestored(true);
+  }, []);
+
   const isOtpActive = otpExpiresAt !== null && otpExpiresAt > Date.now();
-  const remainingSeconds = otpExpiresAt
-    ? Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000))
-    : 300;
+  const remainingSeconds =
+    otpExpiresAt !== null
+      ? Math.max(0, Math.ceil((otpExpiresAt - Date.now()) / 1000))
+      : 300;
 
   const handleEmailSubmitted = (submittedEmail: string) => {
     const isSameActiveEmail =
       isOtpActive && submittedEmail.toLowerCase() === email.toLowerCase();
+    const nextExpiresAt = isSameActiveEmail ? otpExpiresAt : Date.now() + OTP_TTL_MS;
 
     setEmail(submittedEmail);
-    if (!isSameActiveEmail) {
-      setOtpExpiresAt(Date.now() + OTP_TTL_MS);
-    }
+    setOtpExpiresAt(nextExpiresAt);
     setStep("otp");
+    writeOtpSession({
+      email: submittedEmail,
+      otpExpiresAt: nextExpiresAt,
+      step: "otp",
+    });
   };
 
   const handleOtpSent = () => {
-    setOtpExpiresAt(Date.now() + OTP_TTL_MS);
+    const nextExpiresAt = Date.now() + OTP_TTL_MS;
+    setOtpExpiresAt(nextExpiresAt);
+    writeOtpSession({
+      email,
+      otpExpiresAt: nextExpiresAt,
+      step: "otp",
+    });
+  };
+
+  const handleBackToEmail = () => {
+    setStep("email");
+    writeOtpSession({
+      email,
+      otpExpiresAt,
+      step: "email",
+    });
   };
 
   const handleOtpVerified = () => {
     setOtpExpiresAt(null);
     setStep("success");
+    clearOtpSession();
   };
 
   const handleReset = () => {
     setEmail("");
     setOtpExpiresAt(null);
     setStep("email");
+    clearOtpSession();
   };
+
+  if (!isRestored) {
+    return (
+      <main className="flex min-h-screen flex-1 flex-col items-center justify-center p-4" />
+    );
+  }
 
   return (
     <main className="flex min-h-screen flex-1 flex-col items-center justify-center p-4">
@@ -58,7 +102,7 @@ export default function Home() {
           initialSeconds={remainingSeconds}
           onOtpSent={handleOtpSent}
           onSuccess={handleOtpVerified}
-          onBack={() => setStep("email")}
+          onBack={handleBackToEmail}
         />
       )}
 
